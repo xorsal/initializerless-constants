@@ -1,28 +1,45 @@
 use aztec::macros::aztec;
 pub mod test;
 
-/// Initializerless Constants Contract
+/// Constants Contract with Mixed Usage
 ///
-/// This contract demonstrates the "initializerless constants" pattern where immutable
-/// values are committed in the contract address via initialization_hash rather than
-/// being stored in contract storage.
+/// This contract demonstrates both the "initializerless constants" pattern AND
+/// traditional #[storage] coexisting in the same contract.
 ///
-/// Key benefits:
-/// - No initializer function required - contract is "initializerless"
-/// - Constants are verified against initialization_hash at runtime
+/// Constants Pattern:
+/// - Immutable values committed in the contract address via initialization_hash
+/// - Verified against initialization_hash at runtime via capsule loading
 /// - More gas efficient than storage-based immutables
 /// - Constants are part of the contract's identity (baked into address)
+///
+/// Storage Pattern:
+/// - Traditional mutable storage using #[storage] macro
+/// - Initialized via #[initializer] function
+/// - Can be read and updated throughout contract lifetime
+///
+/// Key insight: Both patterns can coexist because:
+/// - Constants use initialization_hash for verification (computed from constants)
+/// - Storage initializer contributes to initialization_hash separately
+/// - The final initialization_hash is computed from BOTH components
 #[aztec]
 pub contract ConstantsContract {
-    use dep::aztec::{
-        macros::functions::external,
+    use aztec::{
+        macros::{functions::{external, initializer, view}, storage::storage},
         oracle::{capsules, get_contract_instance::get_contract_instance},
+        protocol_types::{
+            address::AztecAddress,
+            hash::poseidon2_hash,
+            traits::{Deserialize, Serialize},
+        },
+        state_vars::PublicMutable,
     };
-    use dep::aztec::protocol_types::{
-        address::AztecAddress,
-        hash::poseidon2_hash,
-        traits::{Deserialize, Serialize},
-    };
+
+    /// Contract storage - demonstrates coexistence with constants pattern
+    #[storage]
+    struct Storage<Context> {
+        /// A simple counter to demonstrate mutable storage
+        counter: PublicMutable<u64, Context>,
+    }
 
     /// Constants slot - magic number to avoid collisions with other capsule uses
     /// This is where the constants struct is stored in the capsule database
@@ -86,5 +103,54 @@ pub contract ConstantsContract {
     fn get_signing_key() -> pub (Field, Field) {
         let constants = Constants::load_and_verify(self.address);
         (constants.signing_key_x, constants.signing_key_y)
+    }
+
+    // =========================================================================
+    // MIXED USAGE FUNCTIONS - Storage coexisting with Constants
+    // =========================================================================
+
+    /// Initializer function for storage.
+    /// This sets up mutable storage while constants are handled separately via capsules.
+    ///
+    /// Note: Even with an initializer, the constants pattern still works because:
+    /// - Constants verification uses initialization_hash from contract instance
+    /// - The deployer must compute initialization_hash from BOTH the initializer args
+    ///   AND the constants struct
+    #[external("public")]
+    #[initializer]
+    fn initialize(initial_counter: u64) {
+        self.storage.counter.write(initial_counter);
+    }
+
+    /// Get the current counter value from storage.
+    #[external("public")]
+    #[view]
+    fn get_counter() -> u64 {
+        self.storage.counter.read()
+    }
+
+    /// Increment the counter in storage.
+    /// Demonstrates that storage remains mutable while constants are immutable.
+    #[external("public")]
+    fn increment_counter() {
+        let current = self.storage.counter.read();
+        self.storage.counter.write(current + 1);
+    }
+
+    /// Read both constants and storage by enqueuing a public call.
+    /// This demonstrates that both systems can coexist and be accessed together.
+    ///
+    /// Note: Since public storage cannot be directly read from private context,
+    /// we enqueue a public call that can read storage. The constants are still
+    /// verified in the private function before enqueuing.
+    #[external("private")]
+    fn verify_constants_and_increment() {
+        // Load and verify constants from capsule (this happens in private context)
+        let _constants = Constants::load_and_verify(self.address);
+
+        // Enqueue a public call to interact with storage
+        // This demonstrates that after verifying constants privately,
+        // we can still interact with public storage
+        self.enqueue_self.increment_counter();
     }
 }

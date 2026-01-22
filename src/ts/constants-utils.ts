@@ -167,3 +167,45 @@ export async function deployConstantsContract(
 
   return ConstantsContractContract.at(instance.address, wallet);
 }
+
+/**
+ * Deploys the ConstantsContract using the standard initializer pattern.
+ *
+ * This is for mixed usage scenarios where:
+ * - The contract has both constants AND mutable storage
+ * - The initializer sets up storage
+ * - Constants are passed via capsule
+ *
+ * Note: This deployment computes initialization_hash from the initializer args only,
+ * NOT including the constants. This means constants verification will fail.
+ * For production mixed usage, a custom initialization_hash computation that includes
+ * both initializer args AND constants would be needed.
+ *
+ * @param wallet - The wallet to deploy with
+ * @param constants - The constants to pass via capsule
+ * @param initialCounter - The initial counter value for storage
+ * @returns The deployed contract instance
+ */
+export async function deployMixedUsageContract(
+  wallet: Wallet,
+  constants: Constants,
+  initialCounter: bigint,
+): Promise<ConstantsContractContract> {
+  const deployerAddress = (await wallet.getAccounts())[0]!.item;
+
+  // Deploy using standard method with initializer
+  const deployMethod = ConstantsContractContract.deploy(wallet, initialCounter);
+
+  // Get the deployment address before sending to create capsule
+  const instance = await deployMethod.getInstance();
+  const capsule = createConstantsCapsule(instance.address, constants);
+
+  // Deploy with capsule attached
+  const tx = deployMethod.send({
+    capsules: [capsule],
+    from: deployerAddress,
+  });
+  const contract = await tx.deployed();
+
+  return contract;
+}
