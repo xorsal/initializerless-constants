@@ -1,3 +1,4 @@
+use crate::ConstantsContract;
 use crate::ConstantsContract::{Constants, CONSTANTS_SLOT};
 use dep::aztec::{
     oracle::capsules,
@@ -88,4 +89,52 @@ pub unconstrained fn setup_with_custom_constants(
     let contract_address = deploy_with_constants(&mut env, constants);
 
     (&mut env, contract_address, caller)
+}
+
+/// Deploys the ConstantsContract with storage initialized (for mixed usage tests).
+///
+/// This deployment:
+/// 1. Calls the `initialize` function with the initial counter value
+/// 2. Also sets up constants in capsule (though TXE limitation applies)
+///
+/// Note: Due to TXE limitations, the initialization_hash will be computed from
+/// the initialize() args (initial_counter), NOT from the constants. This means
+/// the constants verification will fail in TXE but would work in production.
+pub unconstrained fn deploy_with_storage(
+    env: &mut TestEnvironment,
+    constants: Constants,
+    initial_counter: u64,
+    caller: AztecAddress,
+) -> AztecAddress {
+    // Deploy with the initialize function using proper TXE pattern
+    let initializer_call_interface = ConstantsContract::interface().initialize(initial_counter);
+    let contract_address = env
+        .deploy("ConstantsContract")
+        .with_public_initializer(caller, initializer_call_interface);
+
+    // Store constants in capsule at the deployed address
+    env.utility_context_at(contract_address, |_context| {
+        capsules::store(contract_address, CONSTANTS_SLOT, constants);
+    });
+
+    contract_address
+}
+
+/// Setup function for mixed usage tests (constants + storage)
+///
+/// Returns:
+/// - env: The test environment (mutable reference)
+/// - contract_address: The deployed contract address
+/// - caller: A light account that can be used for calls
+/// - constants: The constants that were used
+/// - initial_counter: The initial counter value used
+pub unconstrained fn setup_mixed_usage() -> (&mut TestEnvironment, AztecAddress, AztecAddress, Constants, u64) {
+    let mut env = TestEnvironment::new();
+    let caller = env.create_light_account();
+
+    let constants = create_test_constants();
+    let initial_counter: u64 = 42;
+    let contract_address = deploy_with_storage(&mut env, constants, initial_counter, caller);
+
+    (&mut env, contract_address, caller, constants, initial_counter)
 }

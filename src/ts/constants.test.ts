@@ -8,6 +8,7 @@ import { AztecAddress } from "@aztec/stdlib/aztec-address";
 import { Fr } from "@aztec/aztec.js/fields";
 import {
   deployConstantsContract,
+  deployMixedUsageContract,
   type Constants,
   computeConstantsHash,
 } from "./constants-utils.js";
@@ -94,5 +95,103 @@ describe("Constants Contract - Initializerless Pattern", () => {
     };
     const differentHash = await computeConstantsHash(differentConstants);
     expect(hash.toBigInt()).not.toBe(differentHash.toBigInt());
+  });
+});
+
+describe("Constants Contract - Mixed Usage (Constants + Storage)", () => {
+  let wallet: TestWallet;
+  let alice: AztecAddress;
+
+  beforeAll(async () => {
+    const aztecNode = await createAztecNodeClient("http://localhost:8080", {});
+    wallet = await TestWallet.create(
+      aztecNode,
+      {
+        dataDirectory: "pxe-mixed-usage-test",
+        proverEnabled: false,
+      },
+      {},
+    );
+
+    [alice] = await registerInitialLocalNetworkAccountsInWallet(wallet);
+  });
+
+  it("should deploy contract with storage initialized", async () => {
+    const constants: Constants = {
+      signingKeyX: new Fr(111n),
+      signingKeyY: new Fr(222n),
+    };
+    const initialCounter = 42n;
+
+    // Deploy using standard initializer pattern
+    const contract = await deployMixedUsageContract(
+      wallet,
+      constants,
+      initialCounter,
+    );
+
+    // Verify contract was deployed
+    expect(contract.address).toBeDefined();
+    expect(contract.address.toString()).not.toBe(AztecAddress.ZERO.toString());
+
+    // Read counter via public function - should return initial value
+    const counter = await contract.methods.get_counter().simulate({
+      from: alice,
+    });
+    expect(counter).toEqual(initialCounter);
+  });
+
+  it("should allow storage mutation via increment", async () => {
+    const constants: Constants = {
+      signingKeyX: new Fr(333n),
+      signingKeyY: new Fr(444n),
+    };
+    const initialCounter = 10n;
+
+    const contract = await deployMixedUsageContract(
+      wallet,
+      constants,
+      initialCounter,
+    );
+
+    // Increment counter via public function
+    await contract.methods.increment_counter().send({ from: alice }).wait();
+
+    // Read counter - should be incremented
+    const counter = await contract.methods.get_counter().simulate({
+      from: alice,
+    });
+    expect(counter).toEqual(initialCounter + 1n);
+  });
+
+  it("should fail constants verification in mixed usage (expected behavior)", async () => {
+    // This test documents that in mixed usage with standard deployment,
+    // constants verification will fail because initialization_hash is
+    // computed from initializer args only, not including constants.
+    const constants: Constants = {
+      signingKeyX: new Fr(555n),
+      signingKeyY: new Fr(666n),
+    };
+    const initialCounter = 100n;
+
+    const contract = await deployMixedUsageContract(
+      wallet,
+      constants,
+      initialCounter,
+    );
+
+    // Storage still works
+    const counter = await contract.methods.get_counter().simulate({
+      from: alice,
+    });
+    expect(counter).toEqual(initialCounter);
+
+    // But constants verification fails because:
+    // - initialization_hash = hash(initializer_args) = hash([100])
+    // - Constants::load_and_verify computes hash([555, 666])
+    // - These don't match
+    await expect(
+      contract.methods.get_signing_key().simulate({ from: alice }),
+    ).rejects.toThrow("Constants do not match initialization hash");
   });
 });
