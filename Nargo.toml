@@ -6,3 +6,4 @@ members = [
 
 [benchmark]
 counter = "benchmarks/counter.benchmark.ts"
+constants = "benchmarks/constants.benchmark.ts"

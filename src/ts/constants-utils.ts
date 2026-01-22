@@ -1,5 +1,5 @@
 import { Fr } from "@aztec/aztec.js/fields";
-import { poseidon2Hash } from "@aztec/foundation/crypto/poseidon";
+import { poseidon2Hash } from "@aztec/foundation/crypto";
 import { Capsule } from "@aztec/stdlib/tx";
 import { AztecAddress } from "@aztec/stdlib/aztec-address";
 import { PublicKeys } from "@aztec/stdlib/keys";
