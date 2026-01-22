@@ -1,0 +1,46 @@
+{
+  "summary": {
+    "increment_counter": 359465
+  },
+  "results": [
+    {
+      "name": "increment_counter",
+      "totalGateCount": 359465,
+      "gateCounts": [
+        {
+          "circuitName": "SchnorrAccount:entrypoint",
+          "gateCount": 54441
+        },
+        {
+          "circuitName": "private_kernel_init",
+          "gateCount": 53128
+        },
+        {
+          "circuitName": "private_kernel_reset",
+          "gateCount": 116309
+        },
+        {
+          "circuitName": "private_kernel_tail",
+          "gateCount": 94439
+        },
+        {
+          "circuitName": "hiding_kernel",
+          "gateCount": 41148
+        }
+      ],
+      "gas": {
+        "gasLimits": {
+          "daGas": 2253,
+          "l2Gas": 28397
+        },
+        "teardownGasLimits": {
+          "daGas": 0,
+          "l2Gas": 0
+        }
+      }
+    }
+  ],
+  "gasSummary": {
+    "increment_counter": 30650
+  }
+}
