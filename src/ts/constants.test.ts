@@ -33,16 +33,11 @@ describe("Constants Contract - Initializerless Pattern", () => {
     [alice] = await registerInitialLocalNetworkAccountsInWallet(wallet);
   });
 
-  // NOTE: These tests demonstrate the initializerless pattern but require protocol-level
-  // support for truly initializerless contracts. The current SDK's publishInstance approach
-  // doesn't create the deployment nullifiers that get_contract_instance expects.
-  // See: https://github.com/AztecProtocol/aztec-packages/issues/XXXX (tracking issue)
-  //
-  // The pattern IS valid - it works in Noir unit tests (TXE) where capsule storage is
-  // managed differently. For production E2E use, either:
-  // 1. Wait for protocol support for initializerless deployments
-  // 2. Use the mixed usage pattern (constants + initializer) which works today
-  it.skip("should deploy contract with constants and read them back", async () => {
+  // These tests demonstrate the full initializerless pattern for pure constant contracts.
+  // The pattern works via publishInstance (no initializer tx needed) combined with:
+  // - #[noinitcheck] attribute on functions that read constants
+  // - Constants verification against initialization_hash provides equivalent security
+  it("should deploy contract with constants and read them back", async () => {
     // Define test constants
     const constants: Constants = {
       signingKeyX: new Fr(0x1234567890abcdefn),
@@ -72,7 +67,7 @@ describe("Constants Contract - Initializerless Pattern", () => {
     expect(result[1]).toEqual(constants.signingKeyY.toBigInt());
   });
 
-  it.skip("should deploy with different constants values", async () => {
+  it("should deploy with different constants values", async () => {
     // Use different values to ensure it's not cached/static
     const constants: Constants = {
       signingKeyX: new Fr(42n),
@@ -221,5 +216,41 @@ describe("Constants Contract - Mixed Usage (Constants + Storage)", () => {
         .with({ capsules: [capsule] })
         .simulate({ from: alice }),
     ).rejects.toThrow("Constants do not match initialization hash");
+  });
+
+  it("should fail verify_constants_and_increment due to hash mismatch (expected behavior)", async () => {
+    // This tests the combined private+public function that:
+    // 1. Verifies constants in private context
+    // 2. Enqueues a public call to increment storage
+    // Due to mixed usage, the constants verification step fails.
+    const constants: Constants = {
+      signingKeyX: new Fr(777n),
+      signingKeyY: new Fr(888n),
+    };
+    const initialCounter = 50n;
+
+    const contract = await deployMixedUsageContract(
+      wallet,
+      constants,
+      initialCounter,
+    );
+
+    // Create capsule for the call
+    const capsule = createConstantsCapsule(contract.address, constants);
+
+    // The private function fails at Constants::load_and_verify
+    // because initialization_hash doesn't include constants
+    await expect(
+      contract.methods
+        .verify_constants_and_increment()
+        .with({ capsules: [capsule] })
+        .simulate({ from: alice }),
+    ).rejects.toThrow("Constants do not match initialization hash");
+
+    // Storage should remain unchanged since the call failed
+    const counter = await contract.methods.get_counter().simulate({
+      from: alice,
+    });
+    expect(counter).toEqual(initialCounter);
   });
 });
