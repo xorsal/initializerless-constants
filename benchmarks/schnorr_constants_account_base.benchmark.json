@@ -1,0 +1,54 @@
+{
+  "summary": {
+    "get_signing_public_key": 424825
+  },
+  "results": [
+    {
+      "name": "get_signing_public_key",
+      "totalGateCount": 424825,
+      "gateCounts": [
+        {
+          "circuitName": "SchnorrAccount:entrypoint",
+          "gateCount": 54441
+        },
+        {
+          "circuitName": "private_kernel_init",
+          "gateCount": 53128
+        },
+        {
+          "circuitName": "SchnorrConstantsAccount:get_signing_public_key",
+          "gateCount": 7204
+        },
+        {
+          "circuitName": "private_kernel_inner",
+          "gateCount": 107186
+        },
+        {
+          "circuitName": "private_kernel_reset",
+          "gateCount": 116309
+        },
+        {
+          "circuitName": "private_kernel_tail",
+          "gateCount": 47219
+        },
+        {
+          "circuitName": "hiding_kernel",
+          "gateCount": 39338
+        }
+      ],
+      "gas": {
+        "gasLimits": {
+          "daGas": 1127,
+          "l2Gas": 564
+        },
+        "teardownGasLimits": {
+          "daGas": 0,
+          "l2Gas": 0
+        }
+      }
+    }
+  ],
+  "gasSummary": {
+    "get_signing_public_key": 1691
+  }
+}
