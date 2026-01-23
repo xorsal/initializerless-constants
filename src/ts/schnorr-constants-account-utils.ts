@@ -75,7 +75,10 @@ export async function computeSigningKeyHash(
   key: SigningPublicKey,
 ): Promise<Fr> {
   const serialized = serializeSigningKey(key);
-  return poseidon2Hash(serialized);
+  // Use explicit any cast to handle cross-package Fr type compatibility
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const result = await poseidon2Hash(serialized as any);
+  return new Fr(result.toBigInt());
 }
 
 /**

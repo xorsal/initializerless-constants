@@ -68,7 +68,8 @@ export interface DeploySchnorrAccountResult {
  * @returns The deployed contract instance and keys
  */
 export async function deploySchnorrAccount(
-  wallet: Wallet & { createAccount?: (data?: unknown) => Promise<AccountManager> },
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  wallet: Wallet & { createAccount?: (data?: any) => Promise<AccountManager> },
   options?: {
     secretKey?: Fr;
     salt?: Fr;
@@ -125,3 +126,51 @@ export async function deploySchnorrAccount(
  * Export the artifact for direct access if needed
  */
 export { SchnorrAccountContract, SchnorrAccountContractArtifact };
+
+/**
+ * Deploys our local SchnorrAccount contract directly (not the SDK's).
+ *
+ * This is needed for benchmarking because our local contract has `get_signing_public_key()`
+ * which the SDK's SchnorrAccountContract does not expose.
+ *
+ * Note: This deploys a standard contract, not a functional account wallet.
+ * The contract cannot be used for signing transactions - it's only for benchmarking
+ * the key storage/retrieval pattern.
+ *
+ * @param wallet - The wallet to deploy with
+ * @param options - Optional deployment options
+ * @returns The deployed contract instance and keys
+ */
+export async function deployLocalSchnorrAccount(
+  wallet: Wallet,
+  options?: {
+    signingPublicKey?: SigningPublicKey;
+    salt?: Fr;
+  },
+): Promise<{
+  contract: SchnorrAccountContract;
+  signingPublicKey: SigningPublicKey;
+}> {
+  // Use provided signing key or generate arbitrary values for benchmarking
+  const signingPublicKey = options?.signingPublicKey ?? {
+    x: new Fr(0xdeadbeefcafebabe1234n),
+    y: new Fr(0xfeedface5678abcdn),
+  };
+
+  // Get the deployer address (first registered account)
+  const deployerAddress = (await wallet.getAccounts())[0]!.item;
+
+  // Deploy our local SchnorrAccount contract with the initializer
+  const contract = await SchnorrAccountContract.deploy(
+    wallet,
+    signingPublicKey.x,
+    signingPublicKey.y,
+  )
+    .send({ from: deployerAddress })
+    .deployed();
+
+  return {
+    contract,
+    signingPublicKey,
+  };
+}
