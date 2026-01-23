@@ -23,7 +23,7 @@ describe("Constants Contract - Initializerless Pattern", () => {
     wallet = await TestWallet.create(
       aztecNode,
       {
-        dataDirectory: "pxe-constants-test",
+        dataDirectory: "pxe-test-constants",
         proverEnabled: false,
       },
       {},
@@ -124,7 +124,7 @@ describe("Constants Contract - Mixed Usage (Constants + Storage)", () => {
     wallet = await TestWallet.create(
       aztecNode,
       {
-        dataDirectory: "pxe-mixed-usage-test",
+        dataDirectory: "pxe-test-mixed-usage",
         proverEnabled: false,
       },
       {},
