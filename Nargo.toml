@@ -2,6 +2,7 @@
 members = [
     "src/nr/counter_contract",
     "src/nr/constants_contract",
+    "src/nr/schnorr_constants_account_contract",
 ]
 
 [benchmark]
