@@ -93,7 +93,7 @@ pub mod test;
 #[aztec]
 pub contract ConstantsContract {
     use aztec::{
-        macros::{functions::{external, initializer, view}, storage::storage},
+        macros::{functions::{external, initializer, noinitcheck, view}, storage::storage},
         oracle::{capsules, get_contract_instance::get_contract_instance},
         protocol_types::{
             address::AztecAddress,
@@ -203,7 +203,13 @@ pub contract ConstantsContract {
     /// Example private function that uses constants.
     /// This demonstrates how to access constants in a private function.
     /// The constants are loaded and verified on each call.
+    ///
+    /// `#[noinitcheck]` is required for initializerless deployment because:
+    /// - Without an initializer tx, the deployment nullifier doesn't exist
+    /// - The default init check would fail when looking for that nullifier
+    /// - Constants verification via `initialization_hash` provides equivalent security
     #[external("private")]
+    #[noinitcheck]
     fn get_signing_key() -> pub (Field, Field) {
         let constants = Constants::load_and_verify(self.address);
         (constants.signing_key_x, constants.signing_key_y)

@@ -96,3 +96,23 @@ unconstrained fn test_constants_fail_in_mixed_usage_due_to_txe() {
         ConstantsContract::at(contract_address).get_signing_key(),
     );
 }
+
+/// Test verify_constants_and_increment function fails due to TXE limitation.
+///
+/// This function combines private constants verification with public storage mutation.
+/// Due to the same TXE limitation, the constants verification step fails.
+///
+/// In production with proper initialization_hash computation, this function would:
+/// 1. Verify constants in private context
+/// 2. Enqueue a public call to increment storage
+#[test(should_fail_with = "Constants do not match initialization hash")]
+unconstrained fn test_verify_constants_and_increment_fails_due_to_txe() {
+    let (env, contract_address, caller, _constants, _initial_counter) = utils::setup_mixed_usage();
+
+    // This will fail at the Constants::load_and_verify step
+    // because initialization_hash doesn't match constants hash
+    env.call_private(
+        caller,
+        ConstantsContract::at(contract_address).verify_constants_and_increment(),
+    );
+}
