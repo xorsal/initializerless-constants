@@ -204,10 +204,7 @@ describe("Initializerless Account with Dripper FPC", () => {
     console.log(`Standard account private balance: ${balance}`);
   }, 120000);
 
-  // NOTE: This test is skipped because it hits a PXE limitation when syncing
-  // too many tagged logs in a single test run. The first two tests already
-  // validate that both account types work correctly.
-  it.skip("should demonstrate both accounts working side by side", async () => {
+  it("should demonstrate both accounts working side by side with transfers", async () => {
     // Deploy both account types
     const constantsAccount = await deployAndRegisterSchnorrConstantsAccount(wallet, {
       secretKey: Fr.random(),
@@ -222,8 +219,9 @@ describe("Initializerless Account with Dripper FPC", () => {
     // Create capsule for the constants account (needed for every transaction)
     const capsule = createSigningKeyCapsule(constantsAccount.address, constantsAccount.signingPublicKey);
 
-    // Drip to both accounts in sequence
-    const constantsTx = await dripper.methods
+    // Drip to both accounts in sequence - each gets DRIP_AMOUNT (1000)
+    console.log("Dripping tokens to both accounts...");
+    const constantsDripTx = await dripper.methods
       .drip_to_private(token.address, DRIP_AMOUNT)
       .with({ capsules: [capsule] })
       .send({
@@ -232,7 +230,7 @@ describe("Initializerless Account with Dripper FPC", () => {
       })
       .wait();
 
-    const standardTx = await dripper.methods
+    const standardDripTx = await dripper.methods
       .drip_to_private(token.address, DRIP_AMOUNT)
       .send({
         from: standardAccount.contract.address,
@@ -240,23 +238,100 @@ describe("Initializerless Account with Dripper FPC", () => {
       })
       .wait();
 
-    expect(constantsTx.status).toBe("success");
-    expect(standardTx.status).toBe("success");
+    expect(constantsDripTx.status).toBe("success");
+    expect(standardDripTx.status).toBe("success");
+    console.log("Both accounts received initial tokens");
 
-    // Verify both received tokens
-    const constantsBalance = await token.methods
+    // Transfer amounts
+    const TRANSFER_TO_STANDARD = 100n;
+    const TRANSFER_TO_PUBLIC = 100n;
+    const TRANSFER_TO_CONSTANTS = 50n;
+
+    // 1. ConstantsAccount transfers 100 private tokens to StandardAccount
+    console.log("ConstantsAccount -> StandardAccount: 100 private...");
+    const tx1 = await token.methods
+      .transfer_private_to_private(
+        constantsAccount.address, // from
+        standardAccount.contract.address, // to
+        TRANSFER_TO_STANDARD, // amount
+        0n, // nonce (0 when sender is caller)
+      )
+      .with({ capsules: [capsule] })
+      .send({
+        from: constantsAccount.address,
+        fee: { paymentMethod: sponsoredPaymentMethod },
+      })
+      .wait();
+    expect(tx1.status).toBe("success");
+
+    // 2. ConstantsAccount transfers 100 private tokens to self as public
+    console.log("ConstantsAccount: 100 private -> public...");
+    const tx2 = await token.methods
+      .transfer_private_to_public(
+        constantsAccount.address, // from
+        constantsAccount.address, // to (self)
+        TRANSFER_TO_PUBLIC, // amount
+        0n, // nonce
+      )
+      .with({ capsules: [capsule] })
+      .send({
+        from: constantsAccount.address,
+        fee: { paymentMethod: sponsoredPaymentMethod },
+      })
+      .wait();
+    expect(tx2.status).toBe("success");
+
+    // 3. StandardAccount transfers 50 private tokens to ConstantsAccount
+    console.log("StandardAccount -> ConstantsAccount: 50 private...");
+    const tx3 = await token.methods
+      .transfer_private_to_private(
+        standardAccount.contract.address, // from
+        constantsAccount.address, // to
+        TRANSFER_TO_CONSTANTS, // amount
+        0n, // nonce
+      )
+      .send({
+        from: standardAccount.contract.address,
+        fee: { paymentMethod: sponsoredPaymentMethod },
+      })
+      .wait();
+    expect(tx3.status).toBe("success");
+
+    // Verify final balances
+    // ConstantsAccount: 1000 - 100 (to standard) - 100 (to public) + 50 (from standard) = 850 private, 100 public
+    // StandardAccount: 1000 + 100 (from constants) - 50 (to constants) = 1050 private, 0 public
+    const expectedConstantsPrivate = DRIP_AMOUNT - TRANSFER_TO_STANDARD - TRANSFER_TO_PUBLIC + TRANSFER_TO_CONSTANTS;
+    const expectedConstantsPublic = TRANSFER_TO_PUBLIC;
+    const expectedStandardPrivate = DRIP_AMOUNT + TRANSFER_TO_STANDARD - TRANSFER_TO_CONSTANTS;
+    const expectedStandardPublic = 0n;
+
+    const constantsPrivateBalance = await token.methods
       .balance_of_private(constantsAccount.address)
       .simulate({ from: deployerAddress });
 
-    const standardBalance = await token.methods
+    const constantsPublicBalance = await token.methods
+      .balance_of_public(constantsAccount.address)
+      .simulate({ from: deployerAddress });
+
+    const standardPrivateBalance = await token.methods
       .balance_of_private(standardAccount.contract.address)
       .simulate({ from: deployerAddress });
 
-    expect(constantsBalance).toEqual(DRIP_AMOUNT);
-    expect(standardBalance).toEqual(DRIP_AMOUNT);
+    const standardPublicBalance = await token.methods
+      .balance_of_public(standardAccount.contract.address)
+      .simulate({ from: deployerAddress });
 
-    console.log("Both account types successfully received private tokens!");
-    console.log(`  Constants account balance: ${constantsBalance}`);
-    console.log(`  Standard account balance: ${standardBalance}`);
-  }, 180000);
+    console.log("\nFinal balances:");
+    console.log(`  Constants account private: ${constantsPrivateBalance} (expected: ${expectedConstantsPrivate})`);
+    console.log(`  Constants account public:  ${constantsPublicBalance} (expected: ${expectedConstantsPublic})`);
+    console.log(`  Standard account private:  ${standardPrivateBalance} (expected: ${expectedStandardPrivate})`);
+    console.log(`  Standard account public:   ${standardPublicBalance} (expected: ${expectedStandardPublic})`);
+
+    expect(constantsPrivateBalance).toEqual(expectedConstantsPrivate);
+    expect(constantsPublicBalance).toEqual(expectedConstantsPublic);
+    expect(standardPrivateBalance).toEqual(expectedStandardPrivate);
+    expect(standardPublicBalance).toEqual(expectedStandardPublic);
+
+    console.log("\nAll transfers completed successfully!");
+  }, 300000);
 });
