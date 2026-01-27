@@ -1,4 +1,4 @@
-use crate::{ConstantsContract, ConstantsContract::Constants, test::utils};
+use crate::{ConstantsContract::{self, Constants}, test::utils};
 
 /// Test that constants loading fails with hash mismatch due to TXE limitation.
 ///
@@ -18,10 +18,8 @@ unconstrained fn test_constants_load_fails_due_to_txe_limitation() {
     // 1. TXE deploys with initialization_hash = 0 (no initializer)
     // 2. The contract computes poseidon2_hash(constants) which is non-zero
     // 3. The assertion fails: constants_commitment != initialization_hash
-    let (_key_x, _key_y) = env.call_private(
-        caller,
-        ConstantsContract::at(contract_address).get_signing_key(),
-    );
+    let (_key_x, _key_y) =
+        env.call_private(caller, ConstantsContract::at(contract_address).get_signing_key());
 }
 
 /// Test with custom constants - also fails due to TXE limitation.
@@ -33,10 +31,8 @@ unconstrained fn test_custom_constants_fails_due_to_txe_limitation() {
     let (env, contract_address, caller) = utils::setup_with_custom_constants(custom_constants);
 
     // This call will also fail due to the same TXE limitation
-    let (_key_x, _key_y) = env.call_private(
-        caller,
-        ConstantsContract::at(contract_address).get_signing_key(),
-    );
+    let (_key_x, _key_y) =
+        env.call_private(caller, ConstantsContract::at(contract_address).get_signing_key());
 }
 
 // =============================================================================
@@ -91,10 +87,8 @@ unconstrained fn test_constants_fail_in_mixed_usage_due_to_txe() {
     // 1. initialization_hash = poseidon2_hash([initial_counter]) (computed by TXE)
     // 2. Constants::load_and_verify computes poseidon2_hash(constants)
     // 3. These don't match
-    let (_key_x, _key_y) = env.call_private(
-        caller,
-        ConstantsContract::at(contract_address).get_signing_key(),
-    );
+    let (_key_x, _key_y) =
+        env.call_private(caller, ConstantsContract::at(contract_address).get_signing_key());
 }
 
 /// Test verify_constants_and_increment function fails due to TXE limitation.

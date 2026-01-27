@@ -40,9 +40,7 @@ pub contract SchnorrConstantsAccount {
         hash::compute_siloed_nullifier,
         macros::functions::{external, nophasecheck, view},
         oracle::{
-            auth_witness::get_auth_witness,
-            capsules,
-            get_contract_instance::get_contract_instance,
+            auth_witness::get_auth_witness, capsules, get_contract_instance::get_contract_instance,
             get_nullifier_membership_witness::get_low_nullifier_membership_witness,
             notes::set_sender_for_tags,
         },
@@ -88,9 +86,7 @@ pub contract SchnorrConstantsAccount {
         /// - If loaded constants don't match `initialization_hash`
         pub fn load_and_verify(address: AztecAddress) -> Constants {
             // Safety: verified against initialization_hash committed in contract address
-            let constants: Constants = unsafe {
-                capsules::load(address, CONSTANTS_SLOT).unwrap()
-            };
+            let constants: Constants = unsafe { capsules::load(address, CONSTANTS_SLOT).unwrap() };
 
             // Get contract instance to access initialization_hash
             let instance = get_contract_instance(address);

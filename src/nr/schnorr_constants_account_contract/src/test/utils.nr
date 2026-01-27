@@ -74,12 +74,7 @@ pub unconstrained fn create_custom_constants(x: Field, y: Field) -> Constants {
 /// - contract_address: The deployed contract address
 /// - caller: A light account that can be used for calls
 /// - constants: The constants that were used for deployment
-pub unconstrained fn setup_with_constants() -> (
-    &mut TestEnvironment,
-    AztecAddress,
-    AztecAddress,
-    Constants,
-) {
+pub unconstrained fn setup_with_constants() -> (&mut TestEnvironment, AztecAddress, AztecAddress, Constants) {
     let mut env = TestEnvironment::new();
     let caller = env.create_light_account();
 

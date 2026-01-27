@@ -178,9 +178,7 @@ pub contract ConstantsContract {
         /// - Unwrap panic if capsule is empty (TypeScript didn't push constants)
         pub fn load_and_verify(address: AztecAddress) -> Constants {
             // Safety: verified against initialization_hash committed in contract address
-            let constants: Constants = unsafe {
-                capsules::load(address, CONSTANTS_SLOT).unwrap()
-            };
+            let constants: Constants = unsafe { capsules::load(address, CONSTANTS_SLOT).unwrap() };
 
             // Get contract instance to access initialization_hash
             let instance = get_contract_instance(address);

@@ -14,7 +14,7 @@
 //! The TypeScript E2E tests provide authoritative verification of the pattern,
 //! since they use the full deployment flow with proper initialization_hash computation.
 
-use crate::{SchnorrConstantsAccount, SchnorrConstantsAccount::Constants, test::utils};
+use crate::{SchnorrConstantsAccount::{self, Constants}, test::utils};
 use dep::aztec::protocol_types::traits::{Deserialize, Serialize};
 use dep::aztec::test::helpers::test_environment::TestEnvironment;
 

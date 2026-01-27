@@ -108,9 +108,8 @@ pub unconstrained fn deploy_with_storage(
 ) -> AztecAddress {
     // Deploy with the initialize function using proper TXE pattern
     let initializer_call_interface = ConstantsContract::interface().initialize(initial_counter);
-    let contract_address = env
-        .deploy("ConstantsContract")
-        .with_public_initializer(caller, initializer_call_interface);
+    let contract_address =
+        env.deploy("ConstantsContract").with_public_initializer(caller, initializer_call_interface);
 
     // Store constants in capsule at the deployed address
     env.utility_context_at(contract_address, |_context| {
