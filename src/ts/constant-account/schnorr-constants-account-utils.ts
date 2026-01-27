@@ -24,7 +24,7 @@
  */
 
 import { Fr } from "@aztec/aztec.js/fields";
-import { poseidon2Hash } from "@aztec/foundation/crypto";
+import { poseidon2Hash } from "@aztec/foundation/crypto/sync";
 import { Capsule } from "@aztec/stdlib/tx";
 import { AztecAddress } from "@aztec/stdlib/aztec-address";
 import { PublicKeys } from "@aztec/stdlib/keys";
@@ -40,7 +40,7 @@ import type { Wallet } from "@aztec/aztec.js/wallet";
 import {
   SchnorrConstantsAccountContract,
   SchnorrConstantsAccountContractArtifact,
-} from "../artifacts/SchnorrConstantsAccount.js";
+} from "../../artifacts/SchnorrConstantsAccount.js";
 import {
   publishContractClass,
   publishInstance,
@@ -75,8 +75,6 @@ export async function computeSigningKeyHash(
   key: SigningPublicKey,
 ): Promise<Fr> {
   const serialized = serializeSigningKey(key);
-  // Use explicit any cast to handle cross-package Fr type compatibility
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const result = await poseidon2Hash(serialized as any);
   return new Fr(result.toBigInt());
 }
@@ -176,27 +174,27 @@ export async function deploySchnorrConstantsAccount(
   );
 
   // Publish the contract class if not skipped
-  if (!options?.skipClassPublication) {
-    const contractClass = await getContractClassFromArtifact(
-      SchnorrConstantsAccountContractArtifact,
-    );
-    const metadata = await wallet.getContractClassMetadata(contractClass.id);
+  // if (!options?.skipClassPublication) {
+  //   const contractClass = await getContractClassFromArtifact(
+  //     SchnorrConstantsAccountContractArtifact,
+  //   );
+  //   const metadata = await wallet.getContractClassMetadata(contractClass.id);
 
-    if (!metadata.isContractClassPubliclyRegistered) {
-      const publishClassInteraction = await publishContractClass(
-        wallet,
-        SchnorrConstantsAccountContractArtifact,
-      );
-      await publishClassInteraction.send({ from: deployerAddress }).wait();
-    }
-  }
+  //   if (!metadata.isContractClassPubliclyRegistered) {
+  //     const publishClassInteraction = await publishContractClass(
+  //       wallet,
+  //       SchnorrConstantsAccountContractArtifact,
+  //     );
+  //     await publishClassInteraction.send({ from: deployerAddress }).wait();
+  //   }
+  // }
 
   // Publish the contract instance with capsule
-  const publishInstanceInteraction = await publishInstance(wallet, instance);
-  await publishInstanceInteraction
-    .with({ capsules: [capsule] })
-    .send({ from: deployerAddress })
-    .wait();
+  // const publishInstanceInteraction = await publishInstance(wallet, instance);
+  // await publishInstanceInteraction
+  //   .with({ capsules: [capsule] })
+  //   .send({ from: deployerAddress })
+  //   .wait();
 
   return SchnorrConstantsAccountContract.at(instance.address, wallet);
 }

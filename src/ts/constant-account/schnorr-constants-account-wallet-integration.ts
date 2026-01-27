@@ -21,21 +21,27 @@
 import { AccountWithSecretKey } from "@aztec/aztec.js/account";
 import type { TestWallet } from "@aztec/test-wallet/server";
 import { Fr, GrumpkinScalar } from "@aztec/aztec.js/fields";
-import { Schnorr } from "@aztec/foundation/crypto";
+import { Schnorr } from "@aztec/foundation/crypto/schnorr";
 import { AztecAddress } from "@aztec/stdlib/aztec-address";
-import { deriveKeys } from "@aztec/stdlib/keys";
+import { deriveKeys, deriveSigningKey } from "@aztec/stdlib/keys";
 import {
   computeContractAddressFromInstance,
   getContractClassFromArtifact,
   CompleteAddress,
 } from "@aztec/stdlib/contract";
-import type { ContractInstance, ContractInstanceWithAddress } from "@aztec/stdlib/contract";
-import { publishContractClass, publishInstance } from "@aztec/aztec.js/deployment";
+import type {
+  ContractInstance,
+  ContractInstanceWithAddress,
+} from "@aztec/stdlib/contract";
+import {
+  publishContractClass,
+  publishInstance,
+} from "@aztec/aztec.js/deployment";
 
 import {
   SchnorrConstantsAccountContract,
   SchnorrConstantsAccountContractArtifact,
-} from "../artifacts/SchnorrConstantsAccount.js";
+} from "../../artifacts/SchnorrConstantsAccount.js";
 import {
   SchnorrConstantsAccountContract as SchnorrConstantsAccountContractClass,
   type SigningPublicKey,
@@ -51,14 +57,16 @@ export { CONSTANTS_SLOT };
 /**
  * Result of deploying a SchnorrConstantsAccount for wallet integration
  */
-export interface DeployedSchnorrConstantsAccount {
-  contract: SchnorrConstantsAccountContract;
-  address: AztecAddress;
-  secretKey: Fr;
-  signingPrivateKey: GrumpkinScalar;
-  signingPublicKey: SigningPublicKey;
-  instance: ContractInstanceWithAddress;
-}
+// export interface DeployedSchnorrConstantsAccount {
+//   contract: SchnorrConstantsAccountContract;
+//   address: AztecAddress;
+//   secretKey: Fr;
+//   signingPrivateKey: GrumpkinScalar;
+//   signingPublicKey: SigningPublicKey;
+//   instance: ContractInstanceWithAddress;
+//   /** Whether the contract instance was published on-chain */
+//   isPublished: boolean;
+// }
 
 /**
  * Deploys SchnorrConstantsAccount and registers it with TestWallet for signing.
@@ -67,40 +75,43 @@ export interface DeployedSchnorrConstantsAccount {
  * 1. Derives signing keys from secret
  * 2. Computes initialization_hash = poseidon2_hash(signing_key_x, signing_key_y)
  * 3. Creates contract instance with this hash
- * 4. Publishes the contract class and instance
+ * 4. Optionally publishes the contract class and instance
  * 5. Creates Account object with SchnorrAuthWitnessProvider
  * 6. Registers the account with TestWallet
+ *
+ * ## Publication vs PXE-Only Registration
+ *
+ * By default, the contract is published on-chain. However, since SchnorrConstantsAccount
+ * has only private functions, it can work without publication:
+ * - `skipInstancePublication: true` - Contract only registered in PXE, not on-chain
+ * - Private execution still works (validated locally)
+ * - Other parties cannot discover the contract on-chain
  *
  * @param wallet - TestWallet to deploy with and register to
  * @param options - Optional deployment configuration
  * @returns The deployed account details
  */
-export async function deployAndRegisterSchnorrConstantsAccount(
+export async function registerConstantsAccount(
   wallet: TestWallet,
   options?: {
     secretKey?: Fr;
     salt?: Fr;
     skipClassPublication?: boolean;
+    /** Skip publishing the contract instance on-chain. Private execution still works. */
+    skipInstancePublication?: boolean;
   },
 ): Promise<DeployedSchnorrConstantsAccount> {
   const secretKey = options?.secretKey ?? Fr.random();
   const salt = options?.salt ?? Fr.random();
 
   // Derive signing keys
-  const signingPrivateKey = GrumpkinScalar.fromHighLow(Fr.ZERO, secretKey);
-  const schnorr = new Schnorr();
-  const signingKey = await schnorr.computePublicKey(signingPrivateKey);
-  // Convert to Fr - signingKey.x/y may already be Fr or bigint depending on package version
-  const signingPublicKey: SigningPublicKey = {
-    x: new Fr(typeof signingKey.x === 'bigint' ? signingKey.x : signingKey.x.toBigInt()),
-    y: new Fr(typeof signingKey.y === 'bigint' ? signingKey.y : signingKey.y.toBigInt()),
-  };
+  const signingKey = deriveSigningKey(secretKey);
 
   // Derive public keys for the contract instance
   const { publicKeys } = await deriveKeys(secretKey);
 
   // Compute initialization_hash = poseidon2_hash(signing_key_x, signing_key_y)
-  const initializationHash = await computeSigningKeyHash(signingPublicKey);
+  const initializationHash = await computeSigningKeyHash(signingKey);
 
   // Get contract class
   const contractClass = await getContractClassFromArtifact(
@@ -119,7 +130,10 @@ export async function deployAndRegisterSchnorrConstantsAccount(
   };
 
   const address = await computeContractAddressFromInstance(instance);
-  const instanceWithAddress: ContractInstanceWithAddress = { ...instance, address };
+  const instanceWithAddress: ContractInstanceWithAddress = {
+    ...instance,
+    address,
+  };
 
   // Create capsule with signing key
   const capsule = createCapsule(address, signingPublicKey);
@@ -135,24 +149,35 @@ export async function deployAndRegisterSchnorrConstantsAccount(
     secretKey,
   );
 
-  // Publish contract class if needed
-  if (!options?.skipClassPublication) {
-    const metadata = await wallet.getContractClassMetadata(contractClass.id);
-    if (!metadata.isContractClassPubliclyRegistered) {
-      const publishClassInteraction = await publishContractClass(
-        wallet,
-        SchnorrConstantsAccountContractArtifact,
-      );
-      await publishClassInteraction.send({ from: deployerAddress }).wait();
-    }
-  }
+  // Track whether we published the instance
+  let isPublished = false;
 
-  // Publish the contract instance with capsule
-  const publishInstanceInteraction = await publishInstance(wallet, instanceWithAddress);
-  await publishInstanceInteraction
-    .with({ capsules: [capsule] })
-    .send({ from: deployerAddress })
-    .wait();
+  // Only publish if not skipping instance publication
+  if (!options?.skipInstancePublication) {
+    // Publish contract class if needed
+    if (!options?.skipClassPublication) {
+      const metadata = await wallet.getContractClassMetadata(contractClass.id);
+      if (!metadata.isContractClassPubliclyRegistered) {
+        const publishClassInteraction = await publishContractClass(
+          wallet,
+          SchnorrConstantsAccountContractArtifact,
+        );
+        await publishClassInteraction.send({ from: deployerAddress }).wait();
+      }
+    }
+
+    // Publish the contract instance with capsule
+    const publishInstanceInteraction = await publishInstance(
+      wallet,
+      instanceWithAddress,
+    );
+    await publishInstanceInteraction
+      .with({ capsules: [capsule] })
+      .send({ from: deployerAddress })
+      .wait();
+
+    isPublished = true;
+  }
 
   // Create AccountContract and Account for signing
   const accountContract = new SchnorrConstantsAccountContractClass(
@@ -168,7 +193,10 @@ export async function deployAndRegisterSchnorrConstantsAccount(
 
   // Get chain info and create account interface
   const chainInfo = await wallet.getChainInfo();
-  const accountInterface = accountContract.getInterface(completeAddress, chainInfo);
+  const accountInterface = accountContract.getInterface(
+    completeAddress,
+    chainInfo,
+  );
   const account = new AccountWithSecretKey(accountInterface, secretKey, salt);
 
   // Register the account with the wallet for signing
@@ -189,6 +217,7 @@ export async function deployAndRegisterSchnorrConstantsAccount(
     signingPrivateKey,
     signingPublicKey,
     instance: instanceWithAddress,
+    isPublished,
   };
 }
 

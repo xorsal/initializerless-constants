@@ -22,15 +22,20 @@
  * ```
  */
 
-import type { AccountContract, AccountInterface, AuthWitnessProvider, ChainInfo } from "@aztec/aztec.js/account";
+import type {
+  AccountContract,
+  AccountInterface,
+  AuthWitnessProvider,
+  ChainInfo,
+} from "@aztec/aztec.js/account";
 import type { ContractArtifact } from "@aztec/stdlib/abi";
 import type { CompleteAddress } from "@aztec/stdlib/contract";
 import { DefaultAccountInterface } from "@aztec/accounts/defaults";
-import { Schnorr } from "@aztec/foundation/crypto";
+import { Schnorr } from "@aztec/foundation/crypto/schnorr";
 import { Fr, GrumpkinScalar } from "@aztec/aztec.js/fields";
 import { AuthWitness } from "@aztec/stdlib/auth-witness";
 
-import { SchnorrConstantsAccountContractArtifact } from "../artifacts/SchnorrConstantsAccount.js";
+import { SchnorrConstantsAccountContractArtifact } from "../../artifacts/SchnorrConstantsAccount.js";
 
 /**
  * Signing public key type (Grumpkin curve point coordinates)
@@ -83,7 +88,10 @@ export class SchnorrConstantsAccountContract implements AccountContract {
   /**
    * Returns the AccountInterface for this account.
    */
-  getInterface(address: CompleteAddress, chainInfo: ChainInfo): AccountInterface {
+  getInterface(
+    address: CompleteAddress,
+    chainInfo: ChainInfo,
+  ): AccountInterface {
     return new DefaultAccountInterface(
       this.getAuthWitnessProvider(address),
       address,
@@ -141,8 +149,12 @@ export async function createSchnorrConstantsAccountContract(
 
   // Convert to Fr - signingKey.x/y may already be Fr or bigint depending on package version
   const signingPublicKey: SigningPublicKey = {
-    x: new Fr(typeof signingKey.x === 'bigint' ? signingKey.x : signingKey.x.toBigInt()),
-    y: new Fr(typeof signingKey.y === 'bigint' ? signingKey.y : signingKey.y.toBigInt()),
+    x: new Fr(
+      typeof signingKey.x === "bigint" ? signingKey.x : signingKey.x.toBigInt(),
+    ),
+    y: new Fr(
+      typeof signingKey.y === "bigint" ? signingKey.y : signingKey.y.toBigInt(),
+    ),
   };
 
   const contract = new SchnorrConstantsAccountContract(
