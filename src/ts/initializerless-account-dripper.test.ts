@@ -62,7 +62,7 @@ async function registerDeployedSponsoredFPCInWalletAndGetAddress(
 }
 
 import {
-  deployAndRegisterSchnorrConstantsAccount,
+  registerConstantsAccount,
   createSigningKeyCapsule,
 } from "./schnorr-constants-account-wallet-integration.js";
 import { deploySchnorrAccount } from "./schnorr-account-utils.js";
@@ -102,12 +102,14 @@ describe("Initializerless Account with Dripper FPC", () => {
     );
 
     // Register the predeployed funded accounts
-    [deployerAddress] = await registerInitialLocalNetworkAccountsInWallet(wallet);
+    [deployerAddress] =
+      await registerInitialLocalNetworkAccountsInWallet(wallet);
 
     // Register the canonical SponsoredFPC for fee sponsorship
     // This allows accounts without fee juice to send transactions
     console.log("Registering SponsoredFPC...");
-    sponsoredFPCAddress = await registerDeployedSponsoredFPCInWalletAndGetAddress(wallet);
+    sponsoredFPCAddress =
+      await registerDeployedSponsoredFPCInWalletAndGetAddress(wallet);
     sponsoredPaymentMethod = new SponsoredFeePaymentMethod(sponsoredFPCAddress);
     console.log(`SponsoredFPC registered at: ${sponsoredFPCAddress}`);
 
@@ -131,15 +133,17 @@ describe("Initializerless Account with Dripper FPC", () => {
       .send({ from: deployerAddress })
       .deployed();
     console.log(`Token deployed at: ${token.address}`);
-  }, 300000); // 5 minute timeout for setup
+  });
 
   it("should drip to private balance of initializerless account", async () => {
     // Deploy SchnorrConstantsAccount (initializerless pattern)
     console.log("Deploying SchnorrConstantsAccount (initializerless)...");
-    const constantsAccount = await deployAndRegisterSchnorrConstantsAccount(wallet, {
+    const constantsAccount = await registerConstantsAccount(wallet, {
       secretKey: Fr.random(),
     });
-    console.log(`SchnorrConstantsAccount deployed at: ${constantsAccount.address}`);
+    console.log(
+      `SchnorrConstantsAccount deployed at: ${constantsAccount.address}`,
+    );
 
     // Call drip_to_private from the constants account
     // This proves the account can:
@@ -150,7 +154,10 @@ describe("Initializerless Account with Dripper FPC", () => {
 
     // IMPORTANT: The SchnorrConstantsAccount needs its capsule for EVERY transaction
     // because the entrypoint calls `valid_fn` which reads the signing key via capsules::load()
-    const capsule = createSigningKeyCapsule(constantsAccount.address, constantsAccount.signingPublicKey);
+    const capsule = createSigningKeyCapsule(
+      constantsAccount.address,
+      constantsAccount.signingPublicKey,
+    );
 
     const tx = await dripper.methods
       .drip_to_private(token.address, DRIP_AMOUNT)
@@ -162,7 +169,9 @@ describe("Initializerless Account with Dripper FPC", () => {
       .wait();
 
     expect(tx.status).toBe("success");
-    console.log(`drip_to_private succeeded for constants account, tx: ${tx.txHash}`);
+    console.log(
+      `drip_to_private succeeded for constants account, tx: ${tx.txHash}`,
+    );
 
     // Check private balance using unconstrained function
     // Note: balance_of_private is an unconstrained function that reads from PXE state
@@ -172,7 +181,7 @@ describe("Initializerless Account with Dripper FPC", () => {
 
     expect(balance).toEqual(DRIP_AMOUNT);
     console.log(`Constants account private balance: ${balance}`);
-  }, 120000);
+  });
 
   it("should drip to private balance of standard schnorr account", async () => {
     // Deploy standard SchnorrAccount for comparison
@@ -180,7 +189,9 @@ describe("Initializerless Account with Dripper FPC", () => {
     const standardAccount = await deploySchnorrAccount(wallet, {
       secretKey: Fr.random(),
     });
-    console.log(`Standard SchnorrAccount deployed at: ${standardAccount.contract.address}`);
+    console.log(
+      `Standard SchnorrAccount deployed at: ${standardAccount.contract.address}`,
+    );
 
     // Call drip_to_private from the standard account
     console.log("Calling drip_to_private from standard account...");
@@ -193,7 +204,9 @@ describe("Initializerless Account with Dripper FPC", () => {
       .wait();
 
     expect(tx.status).toBe("success");
-    console.log(`drip_to_private succeeded for standard account, tx: ${tx.txHash}`);
+    console.log(
+      `drip_to_private succeeded for standard account, tx: ${tx.txHash}`,
+    );
 
     // Check private balance
     const balance = await token.methods
@@ -202,11 +215,11 @@ describe("Initializerless Account with Dripper FPC", () => {
 
     expect(balance).toEqual(DRIP_AMOUNT);
     console.log(`Standard account private balance: ${balance}`);
-  }, 120000);
+  });
 
   it("should demonstrate both accounts working side by side with transfers", async () => {
     // Deploy both account types
-    const constantsAccount = await deployAndRegisterSchnorrConstantsAccount(wallet, {
+    const constantsAccount = await registerConstantsAccount(wallet, {
       secretKey: Fr.random(),
     });
     const standardAccount = await deploySchnorrAccount(wallet, {
@@ -217,7 +230,10 @@ describe("Initializerless Account with Dripper FPC", () => {
     console.log(`Standard account: ${standardAccount.contract.address}`);
 
     // Create capsule for the constants account (needed for every transaction)
-    const capsule = createSigningKeyCapsule(constantsAccount.address, constantsAccount.signingPublicKey);
+    const capsule = createSigningKeyCapsule(
+      constantsAccount.address,
+      constantsAccount.signingPublicKey,
+    );
 
     // Drip to both accounts in sequence - each gets DRIP_AMOUNT (1000)
     console.log("Dripping tokens to both accounts...");
@@ -238,6 +254,7 @@ describe("Initializerless Account with Dripper FPC", () => {
       })
       .wait();
 
+    // todo: horrid, change it
     expect(constantsDripTx.status).toBe("success");
     expect(standardDripTx.status).toBe("success");
     console.log("Both accounts received initial tokens");
@@ -300,9 +317,14 @@ describe("Initializerless Account with Dripper FPC", () => {
     // Verify final balances
     // ConstantsAccount: 1000 - 100 (to standard) - 100 (to public) + 50 (from standard) = 850 private, 100 public
     // StandardAccount: 1000 + 100 (from constants) - 50 (to constants) = 1050 private, 0 public
-    const expectedConstantsPrivate = DRIP_AMOUNT - TRANSFER_TO_STANDARD - TRANSFER_TO_PUBLIC + TRANSFER_TO_CONSTANTS;
+    const expectedConstantsPrivate =
+      DRIP_AMOUNT -
+      TRANSFER_TO_STANDARD -
+      TRANSFER_TO_PUBLIC +
+      TRANSFER_TO_CONSTANTS;
     const expectedConstantsPublic = TRANSFER_TO_PUBLIC;
-    const expectedStandardPrivate = DRIP_AMOUNT + TRANSFER_TO_STANDARD - TRANSFER_TO_CONSTANTS;
+    const expectedStandardPrivate =
+      DRIP_AMOUNT + TRANSFER_TO_STANDARD - TRANSFER_TO_CONSTANTS;
     const expectedStandardPublic = 0n;
 
     const constantsPrivateBalance = await token.methods
@@ -322,10 +344,18 @@ describe("Initializerless Account with Dripper FPC", () => {
       .simulate({ from: deployerAddress });
 
     console.log("\nFinal balances:");
-    console.log(`  Constants account private: ${constantsPrivateBalance} (expected: ${expectedConstantsPrivate})`);
-    console.log(`  Constants account public:  ${constantsPublicBalance} (expected: ${expectedConstantsPublic})`);
-    console.log(`  Standard account private:  ${standardPrivateBalance} (expected: ${expectedStandardPrivate})`);
-    console.log(`  Standard account public:   ${standardPublicBalance} (expected: ${expectedStandardPublic})`);
+    console.log(
+      `  Constants account private: ${constantsPrivateBalance} (expected: ${expectedConstantsPrivate})`,
+    );
+    console.log(
+      `  Constants account public:  ${constantsPublicBalance} (expected: ${expectedConstantsPublic})`,
+    );
+    console.log(
+      `  Standard account private:  ${standardPrivateBalance} (expected: ${expectedStandardPrivate})`,
+    );
+    console.log(
+      `  Standard account public:   ${standardPublicBalance} (expected: ${expectedStandardPublic})`,
+    );
 
     expect(constantsPrivateBalance).toEqual(expectedConstantsPrivate);
     expect(constantsPublicBalance).toEqual(expectedConstantsPublic);
@@ -333,5 +363,120 @@ describe("Initializerless Account with Dripper FPC", () => {
     expect(standardPublicBalance).toEqual(expectedStandardPublic);
 
     console.log("\nAll transfers completed successfully!");
-  }, 300000);
+  });
+
+  it("should verify contract metadata for published vs unpublished accounts", async () => {
+    // Deploy a published account (default behavior)
+    console.log("Deploying published account...");
+    const publishedAccount = await registerConstantsAccount(wallet, {
+      secretKey: Fr.random(),
+    });
+    console.log(`Published account: ${publishedAccount.address}`);
+    expect(publishedAccount.isPublished).toBe(true);
+
+    // Deploy an unpublished account (PXE-only)
+    console.log("Deploying unpublished account (PXE-only)...");
+    const unpublishedAccount = await registerConstantsAccount(wallet, {
+      secretKey: Fr.random(),
+      skipInstancePublication: true,
+    });
+    console.log(`Unpublished account: ${unpublishedAccount.address}`);
+    expect(unpublishedAccount.isPublished).toBe(false);
+
+    // Check contract metadata for published account
+    const publishedMetadata = await wallet.getContractMetadata(
+      publishedAccount.address,
+    );
+    console.log("\nPublished account metadata:");
+    console.log(
+      `  isContractPublished: ${publishedMetadata.isContractPublished}`,
+    );
+    console.log(
+      `  isContractInitialized: ${publishedMetadata.isContractInitialized}`,
+    );
+
+    expect(publishedMetadata.isContractPublished).toBe(true);
+    expect(publishedMetadata.isContractInitialized).toBe(false); // No initializer!
+
+    // Check contract metadata for unpublished account
+    const unpublishedMetadata = await wallet.getContractMetadata(
+      unpublishedAccount.address,
+    );
+    console.log("\nUnpublished account metadata:");
+    console.log(
+      `  isContractPublished: ${unpublishedMetadata.isContractPublished}`,
+    );
+    console.log(
+      `  isContractInitialized: ${unpublishedMetadata.isContractInitialized}`,
+    );
+
+    expect(unpublishedMetadata.isContractPublished).toBe(false);
+    expect(unpublishedMetadata.isContractInitialized).toBe(false);
+
+    console.log("\nMetadata verification complete!");
+  });
+
+  it("should allow unpublished account to send private transactions", async () => {
+    /**
+     * This test validates that an account contract with only private functions
+     * can work WITHOUT on-chain publication.
+     *
+     * Key insight: The private kernel validates against local hints, not on-chain state.
+     * Since SchnorrConstantsAccount has only private functions:
+     * - entrypoint (private)
+     * - verify_private_authwit (private)
+     * - lookup_validity (utility)
+     *
+     * It can operate entirely within private execution, requiring only PXE registration.
+     */
+    console.log("Deploying unpublished account (PXE-only)...");
+    const unpublishedAccount = await registerConstantsAccount(wallet, {
+      secretKey: Fr.random(),
+      skipInstancePublication: true,
+    });
+    console.log(`Unpublished account: ${unpublishedAccount.address}`);
+    expect(unpublishedAccount.isPublished).toBe(false);
+
+    // Verify it's truly unpublished
+    const metadata = await wallet.getContractMetadata(
+      unpublishedAccount.address,
+    );
+    expect(metadata.isContractPublished).toBe(false);
+    console.log("Confirmed: account is NOT published on-chain");
+
+    // Create capsule for the account (needed for every transaction)
+    const capsule = createSigningKeyCapsule(
+      unpublishedAccount.address,
+      unpublishedAccount.signingPublicKey,
+    );
+
+    // Try to send a transaction from the unpublished account
+    console.log("Attempting drip_to_private from unpublished account...");
+    const tx = await dripper.methods
+      .drip_to_private(token.address, DRIP_AMOUNT)
+      .with({ capsules: [capsule] })
+      .send({
+        from: unpublishedAccount.address,
+        fee: { paymentMethod: sponsoredPaymentMethod },
+      })
+      .wait();
+
+    expect(tx.status).toBe("success");
+    console.log(`Transaction succeeded! tx: ${tx.txHash}`);
+
+    // Verify tokens were received
+    const balance = await token.methods
+      .balance_of_private(unpublishedAccount.address)
+      .simulate({ from: deployerAddress });
+
+    expect(balance).toEqual(DRIP_AMOUNT);
+    console.log(`Unpublished account private balance: ${balance}`);
+
+    console.log(
+      "\n✓ Unpublished account successfully sent private transaction!",
+    );
+    console.log(
+      "  This proves: private-only accounts don't require on-chain publication.",
+    );
+  });
 });

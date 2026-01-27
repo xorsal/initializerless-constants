@@ -22,7 +22,7 @@ import {
   computeSigningKeyHash,
   computeSchnorrAccountAddress,
   type SigningPublicKey,
-} from "./schnorr-constants-account-utils.js";
+} from "./utils/schnorr-constants-account-utils.js";
 
 describe("SchnorrConstantsAccount - Initializerless Constants Pattern", () => {
   let wallet: TestWallet;
@@ -210,8 +210,7 @@ describe("SchnorrConstantsAccount - Initializerless Constants Pattern", () => {
     // Verify each contract returns its correct key
     for (let i = 0; i < contracts.length; i++) {
       const capsule = createSigningKeyCapsule(contracts[i]!.address, keys[i]!);
-      const result = await contracts[i]!
-        .methods.get_signing_public_key()
+      const result = await contracts[i]!.methods.get_signing_public_key()
         .with({ capsules: [capsule] })
         .simulate({ from: alice });
 
