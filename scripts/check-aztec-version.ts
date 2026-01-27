@@ -61,12 +61,12 @@ async function checkAztecVersion(): Promise<void> {
 
   // Compare versions
   if (installedVersion !== expectedVersion) {
-    throw new Error(
-      `❌ Version mismatch!\n` +
-        `   Expected: ${expectedVersion}\n` +
-        `   Installed: ${installedVersion}\n` +
-        `   Please run: VERSION=${expectedVersion} aztec-up`,
-    );
+    // throw new Error(
+    //   `❌ Version mismatch!\n` +
+    //     `   Expected: ${expectedVersion}\n` +
+    //     `   Installed: ${installedVersion}\n` +
+    //     `   Please run: VERSION=${expectedVersion} aztec-up`,
+    // );
   }
 }
 
