@@ -64,7 +64,7 @@ async function registerDeployedSponsoredFPCInWalletAndGetAddress(
 import {
   registerConstantsAccount,
   createSigningKeyCapsule,
-} from "./schnorr-constants-account-wallet-integration.js";
+} from "./constant-account/schnorr-constants-account-wallet-integration.js";
 import { deploySchnorrAccount } from "./schnorr-account-utils.js";
 
 // Import Token and Dripper from aztec-standards

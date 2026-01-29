@@ -57,16 +57,16 @@ export { CONSTANTS_SLOT };
 /**
  * Result of deploying a SchnorrConstantsAccount for wallet integration
  */
-// export interface DeployedSchnorrConstantsAccount {
-//   contract: SchnorrConstantsAccountContract;
-//   address: AztecAddress;
-//   secretKey: Fr;
-//   signingPrivateKey: GrumpkinScalar;
-//   signingPublicKey: SigningPublicKey;
-//   instance: ContractInstanceWithAddress;
-//   /** Whether the contract instance was published on-chain */
-//   isPublished: boolean;
-// }
+export interface DeployedSchnorrConstantsAccount {
+  contract: SchnorrConstantsAccountContract;
+  address: AztecAddress;
+  secretKey: Fr;
+  signingPrivateKey: GrumpkinScalar;
+  signingPublicKey: SigningPublicKey;
+  instance: ContractInstanceWithAddress;
+  /** Whether the contract instance was published on-chain */
+  isPublished: boolean;
+}
 
 /**
  * Deploys SchnorrConstantsAccount and registers it with TestWallet for signing.
@@ -104,14 +104,22 @@ export async function registerConstantsAccount(
   const secretKey = options?.secretKey ?? Fr.random();
   const salt = options?.salt ?? Fr.random();
 
-  // Derive signing keys
-  const signingKey = deriveSigningKey(secretKey);
+  // Derive signing private key from secret
+  const signingPrivateKey = deriveSigningKey(secretKey);
+
+  // Derive signing public key from private key using Schnorr
+  const schnorr = new Schnorr();
+  const publicKeyPoint = await schnorr.computePublicKey(signingPrivateKey);
+  const signingPublicKey: SigningPublicKey = {
+    x: new Fr(publicKeyPoint.x.toBigInt()),
+    y: new Fr(publicKeyPoint.y.toBigInt()),
+  };
 
   // Derive public keys for the contract instance
   const { publicKeys } = await deriveKeys(secretKey);
 
   // Compute initialization_hash = poseidon2_hash(signing_key_x, signing_key_y)
-  const initializationHash = await computeSigningKeyHash(signingKey);
+  const initializationHash = await computeSigningKeyHash(signingPublicKey);
 
   // Get contract class
   const contractClass = await getContractClassFromArtifact(

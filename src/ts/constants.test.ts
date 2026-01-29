@@ -12,7 +12,7 @@ import {
   createConstantsCapsule,
   type Constants,
   computeConstantsHash,
-} from "./constants-utils.js";
+} from "./utils/constants.js";
 
 describe("Constants Contract - Initializerless Pattern", () => {
   let wallet: TestWallet;

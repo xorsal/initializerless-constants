@@ -22,7 +22,7 @@ import {
   computeSigningKeyHash,
   computeSchnorrAccountAddress,
   type SigningPublicKey,
-} from "./utils/schnorr-constants-account-utils.js";
+} from "./constant-account/schnorr-constants-account-utils.js";
 
 describe("SchnorrConstantsAccount - Initializerless Constants Pattern", () => {
   let wallet: TestWallet;
